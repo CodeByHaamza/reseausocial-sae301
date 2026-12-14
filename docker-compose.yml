@@ -1,0 +1,36 @@
+services:
+  db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ${DB_NAME:-reseausocial}
+      MARIADB_USER: ${DB_USER:-reseausocial}
+      MARIADB_PASSWORD: ${DB_PASS:-reseausocial}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root}
+    volumes:
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - socialflow_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8082}:80"
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-reseausocial}
+      DB_USER: ${DB_USER:-reseausocial}
+      DB_PASS: ${DB_PASS:-reseausocial}
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  socialflow_db_data:

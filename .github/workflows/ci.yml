@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php-lint:
+    name: Lint syntaxe PHP 8.3
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          coverage: none
+      - name: Verifier tous les fichiers PHP (php -l)
+        run: |
+          php -l index.php
+          php -l routes.php
+          find src tests -name "*.php" -print0 | xargs -0 -n1 php -l
+
+  integration-mariadb:
+    name: Tests integration & HTTP MariaDB
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_DATABASE: reseausocial
+          MARIADB_USER: reseausocial
+          MARIADB_PASSWORD: reseausocial
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: "3306"
+      DB_NAME: reseausocial
+      DB_USER: reseausocial
+      DB_PASS: reseausocial
+      APP_ENV: development
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: pdo_mysql
+          coverage: none
+      - name: Importer sql/init.sql
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends mariadb-client
+          mariadb --protocol=tcp -h 127.0.0.1 -u reseausocial -preseausocial reseausocial < sql/init.sql
+      - name: Executer smoke tests PHP
+        run: php tests/smoke.php
+      - name: Tester les routes HTTP principales
+        run: |
+          php -S 127.0.0.1:8090 > /tmp/php.log 2>&1 &
+          PID=$!
+          sleep 2
+          curl -fsS "http://127.0.0.1:8090/index.php?page=home" | grep -q "Social"
+          curl -fsS "http://127.0.0.1:8090/index.php?page=login" | grep -q "password"
+          curl -fsS "http://127.0.0.1:8090/index.php?page=register" | grep -q "username"
+          kill $PID
+
+  docker:
+    name: Build Docker Image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construire l'image Docker
+        run: docker build -t reseausocial-sae301:ci .
