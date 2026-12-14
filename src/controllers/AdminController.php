@@ -39,6 +39,10 @@ class AdminController
     public function blockPost($postId): void
     {
         $this->requireAdmin();
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_verify()) {
+            http_response_code(403);
+            die('Jeton CSRF invalide.');
+        }
         $id = (int) $postId;
         if ($id > 0 && !$this->postModel->isBlocked($id)) {
             $reason = trim($_POST['reason'] ?? 'Contenu modéré par administration');

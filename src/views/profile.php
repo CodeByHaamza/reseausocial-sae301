@@ -87,6 +87,7 @@
         <div class="setting-block">
             <h4>Modifier mon pseudo</h4>
             <form action="index.php?page=profile&action=updatePseudo" method="post">
+                <?= csrf_field() ?>
                 <input type="text" name="username" placeholder="Nouveau pseudo" value="<?= htmlspecialchars($user['username']) ?>" required>
                 <button class="btn primary">Mettre à jour</button>
             </form>
@@ -96,6 +97,7 @@
         <div class="setting-block">
             <h4>Modifier ma bio</h4>
             <form action="index.php?page=profile&action=updateBio" method="post">
+                <?= csrf_field() ?>
                 <textarea name="bio" placeholder="Nouvelle bio..." maxlength="255"><?= htmlspecialchars($user['bio'] ?? '') ?></textarea>
                 <button class="btn primary">Enregistrer</button>
             </form>
@@ -105,6 +107,7 @@
         <div class="setting-block">
             <h4>Photo de profil</h4>
             <form action="index.php?page=profile&action=updateAvatar" method="post" enctype="multipart/form-data">
+                <?= csrf_field() ?>
                 <input type="file" name="avatar" accept="image/*" required>
                 <button class="btn primary">Changer la photo</button>
             </form>

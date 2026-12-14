@@ -72,6 +72,7 @@
     <?php endif; ?>
 
     <form action="?page=post&action=create" method="POST" enctype="multipart/form-data">
+        <?= csrf_field() ?>
         <textarea name="content" placeholder="Écris quelque chose…" maxlength="280" required></textarea>
 
         <div class="create-post-actions">

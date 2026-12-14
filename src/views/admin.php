@@ -12,6 +12,7 @@
                     <p><?= htmlspecialchars($post['contenu']) ?></p>
                 </div>
                 <form method="post" action="index.php?page=admin&action=block-post&id=<?= (int) $post['id_tweet'] ?>">
+                    <?= csrf_field() ?>
                     <button type="submit" class="btn secondary">Bloquer</button>
                 </form>
             </div>

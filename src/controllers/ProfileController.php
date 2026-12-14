@@ -95,6 +95,12 @@ class ProfileController
             header("Location: index.php?page=profile");
             exit;
         }
+        if (!csrf_verify()) {
+            http_response_code(403);
+            $_SESSION['error'] = "Jeton CSRF invalide.";
+            header("Location: index.php?page=profile");
+            exit;
+        }
         
         $newPseudo = trim($_POST['username'] ?? '');
         
@@ -143,6 +149,12 @@ class ProfileController
             header("Location: index.php?page=profile");
             exit;
         }
+        if (!csrf_verify()) {
+            http_response_code(403);
+            $_SESSION['error'] = "Jeton CSRF invalide.";
+            header("Location: index.php?page=profile");
+            exit;
+        }
         
         $newBio = trim($_POST['bio'] ?? '');
         
@@ -170,6 +182,12 @@ class ProfileController
     public function updateAvatar()
     {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header("Location: index.php?page=profile");
+            exit;
+        }
+        if (!csrf_verify()) {
+            http_response_code(403);
+            $_SESSION['error'] = "Jeton CSRF invalide.";
             header("Location: index.php?page=profile");
             exit;
         }

@@ -12,6 +12,7 @@
     <?php endif; ?>
     
     <form action="index.php?page=login&action=submit" method="post" class="auth-form">
+        <?= csrf_field() ?>
         <input type="email" name="email" placeholder="Email" required>
         <input type="password" name="password" placeholder="Mot de passe" required>
         <button type="submit" class="btn primary auth-btn">Se connecter</button>

@@ -19,6 +19,12 @@ class AuthController
 
     public function registerPost()
     {
+        if (!csrf_verify()) {
+            http_response_code(403);
+            $error = 'Jeton CSRF invalide. Veuillez réessayer.';
+            require __DIR__ . '/../views/auth/register.php';
+            return;
+        }
         $email    = trim($_POST['email'] ?? '');
         $username = trim($_POST['username'] ?? '');
         $password = trim($_POST['password'] ?? '');
@@ -55,6 +61,12 @@ class AuthController
 
     public function loginPost()
     {
+        if (!csrf_verify()) {
+            http_response_code(403);
+            $error = 'Jeton CSRF invalide. Veuillez réessayer.';
+            require __DIR__ . '/../views/auth/login.php';
+            return;
+        }
         $email    = trim($_POST['email'] ?? '');
         $password = trim($_POST['password'] ?? '');
 

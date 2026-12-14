@@ -7,7 +7,7 @@
         
         <!-- En-tête du post -->
         <div class="post-header">
-            <img src="public/assets/uploads/pp/<?= $post['photo'] ?? 'default.png' ?>" 
+            <img src="<?= htmlspecialchars(avatar_url($post['photo'] ?? null)) ?>" 
                  class="post-avatar" 
                  alt="Avatar">
             <div>
@@ -22,8 +22,9 @@
         <div class="post-content">
             <p><?= nl2br(htmlspecialchars($post['contenu'])) ?></p>
             
-            <?php if (!empty($post['image_url'])): ?>
-                <img src="public/assets/uploads/<?= htmlspecialchars($post['image_url']) ?>" 
+            <?php $detailImg = post_image_url($post['image_url'] ?? null); ?>
+            <?php if ($detailImg): ?>
+                <img src="<?= htmlspecialchars($detailImg) ?>" 
                      class="post-image" 
                      alt="Image du post">
             <?php endif; ?>
@@ -74,6 +75,7 @@
             <?php endif; ?>
             
             <form action="index.php?page=post&action=comment&id=<?= $post['id_tweet'] ?>" method="post">
+                <?= csrf_field() ?>
                 <textarea name="comment" 
                           placeholder="Ajouter un commentaire..." 
                           maxlength="500" 
@@ -90,7 +92,7 @@
             <?php else: ?>
                 <?php foreach ($comments as $comment): ?>
                     <div class="comment-card">
-                        <img src="public/assets/uploads/pp/<?= $comment['photo'] ?? 'default.png' ?>" 
+                        <img src="<?= htmlspecialchars(avatar_url($comment['photo'] ?? null)) ?>" 
                              class="comment-avatar" 
                              alt="Avatar">
                         <div class="comment-body">

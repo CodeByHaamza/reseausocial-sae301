@@ -8,6 +8,7 @@
     <?php endif; ?>
     
     <form action="index.php?page=register&action=submit" method="post" class="auth-form">
+        <?= csrf_field() ?>
         <input type="email" name="email" placeholder="Email" required>
         <input type="text" name="username" placeholder="Nom d'utilisateur" required>
         <input type="password" name="password" placeholder="Mot de passe (min. 6 caractères)" required>

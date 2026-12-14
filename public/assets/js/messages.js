@@ -1,5 +1,4 @@
 document.addEventListener("DOMContentLoaded", () => {
-
     const chatBox = document.getElementById("chatMessages");
     const input = document.getElementById("messageInput");
     const form = document.getElementById("sendForm");
@@ -7,33 +6,32 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (!chatBox || !input || !form || !targetId) return;
 
-    // 🔄 Rafraîchissement de la discussion
     function fetchMessages() {
-        fetch(`?page=fetchMessages&to=${targetId}`)
-            .then(res => res.json())
+        if (document.hidden) return;
+        fetch(`?page=fetchMessages&to=${encodeURIComponent(targetId)}`)
+            .then(res => {
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                return res.json();
+            })
             .then(messages => {
                 chatBox.innerHTML = "";
-
                 messages.forEach(msg => {
                     const bubble = document.createElement("div");
                     bubble.classList.add(
                         "chat-bubble",
                         msg.sender_id == window.currentUserId ? "mine" : "theirs"
                     );
-
                     bubble.innerHTML = `
                         <div class="chat-content">${escapeHtml(msg.contenu)}</div>
                         <div class="chat-time">${formatTime(msg.date_envoi)}</div>
                     `;
-
                     chatBox.appendChild(bubble);
                 });
-
                 chatBox.scrollTop = chatBox.scrollHeight;
-            });
+            })
+            .catch(err => console.error("Erreur polling messages:", err));
     }
 
-    // 🔥 Envoi du message
     form.addEventListener("submit", (e) => {
         e.preventDefault();
         const text = input.value.trim();
@@ -42,29 +40,29 @@ document.addEventListener("DOMContentLoaded", () => {
         fetch("?page=sendMessage", {
             method: "POST",
             headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: `to=${targetId}&content=${encodeURIComponent(text)}`
+            body: `to=${encodeURIComponent(targetId)}&content=${encodeURIComponent(text)}`
         })
         .then(() => {
             input.value = "";
             fetchMessages();
-        });
+        })
+        .catch(err => console.error("Erreur envoi message:", err));
     });
 
-    // 🔁 Rafraîchissement auto chaque 1 sec
     fetchMessages();
-    setInterval(fetchMessages, 1000);
+    const timer = setInterval(fetchMessages, 2500);
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) fetchMessages();
+    });
+    window.addEventListener("beforeunload", () => clearInterval(timer));
 
-    // Utilitaires
     function escapeHtml(text) {
-        const map = {
-            "&": "&amp;", "<": "&lt;", ">": "&gt;",
-            '"': "&quot;", "'": "&#039;"
-        };
-        return text.replace(/[&<>"']/g, m => map[m]);
+        const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" };
+        return String(text ?? "").replace(/[&<>"']/g, m => map[m]);
     }
 
     function formatTime(dateStr) {
         const d = new Date(dateStr);
-        return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     }
 });

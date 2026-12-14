@@ -32,6 +32,12 @@ class PostController
             header("Location: index.php?page=home");
             exit;
         }
+        if (!csrf_verify()) {
+            http_response_code(403);
+            $_SESSION['error'] = "Jeton CSRF invalide.";
+            header("Location: index.php?page=home");
+            exit;
+        }
         
         $content = trim($_POST['content'] ?? '');
         $imageUrl = null;
@@ -167,6 +173,12 @@ class PostController
     {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             header("Location: index.php?page=home");
+            exit;
+        }
+        if (!csrf_verify()) {
+            http_response_code(403);
+            $_SESSION['error'] = "Jeton CSRF invalide.";
+            header("Location: index.php?page=post&action=show&id=$postId");
             exit;
         }
         
