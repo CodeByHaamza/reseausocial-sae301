@@ -32,7 +32,7 @@
         
         <!-- Statistiques -->
         <div class="post-stats">
-            <span>❤️ <?= $post['like_count'] ?? 0 ?> likes</span>
+            <span>❤️ <?= $post['like_count'] ?? 0 ?> J'aime</span>
             <span>💬 <?= $post['comment_count'] ?? 0 ?> commentaires</span>
         </div>
         

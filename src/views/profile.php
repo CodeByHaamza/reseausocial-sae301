@@ -45,7 +45,7 @@
                 <?php endif; ?>
 
                 <div class="post-stats">
-                    <span>❤️ <?= (int) $post['like_count'] ?> likes</span>
+                    <span>❤️ <?= (int) $post['like_count'] ?> J'aime</span>
                     <span>💬 <?= (int) $post['comment_count'] ?> commentaires</span>
                     <span class="date">📅 <?= format_date($post['date_publication']) ?></span>
                 </div>
