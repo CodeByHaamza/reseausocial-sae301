@@ -5,7 +5,7 @@
     <?php require __DIR__ . '/include/flash.php'; ?>
 
     <div class="profile-header">
-        <img src="<?= e(avatar_url($user['photo'])) ?>" class="profile-avatar" alt="">
+        <img src="<?= e(avatar_url($user['photo'], $user['username'])) ?>" class="profile-avatar" alt="">
 
         <div class="profile-info">
             <h2><?= e($user['username']) ?></h2>
@@ -46,7 +46,7 @@
 
                 <div class="post-stats">
                     <span>❤️ <?= (int) $post['like_count'] ?> J'aime</span>
-                    <span>💬 <?= (int) $post['comment_count'] ?> commentaires</span>
+                    <span>💬 <?= plural((int) $post['comment_count'], 'commentaire') ?></span>
                     <span class="date">📅 <?= format_date($post['date_publication']) ?></span>
                 </div>
 
@@ -69,7 +69,7 @@
             <div class="friends-list">
                 <?php foreach ($members as $member): ?>
                     <a class="friend-card" href="?page=profile&action=show&id=<?= (int) $member['id_user'] ?>">
-                        <img src="<?= e(avatar_url($member['photo'])) ?>" class="friend-avatar" alt="">
+                        <img src="<?= e(avatar_url($member['photo'], $member['username'])) ?>" class="friend-avatar" alt="">
                         <span class="friend-name"><?= e($member['username']) ?></span>
                     </a>
                 <?php endforeach; ?>

@@ -709,7 +709,10 @@ main {
     margin-bottom: 1.5rem;
     box-shadow: var(--shadow-md);
     transition: var(--transition);
+    overflow-wrap: anywhere; /* Un mot de 280 lettres se coupe au lieu d'élargir la page */
 }
+
+.post-card > div { min-width: 0; }
 
 .post-card:hover {
     box-shadow: var(--shadow-lg);
@@ -953,37 +956,36 @@ main {
    CAROUSEL
    ================================ */
 
-.carousel-section {
+.feed-section {
     width: 90%;
-    max-width: 1200px;
+    max-width: 1100px;
     margin: 2rem auto;
 }
 
-.carousel-container {
-    display: flex;
-    gap: 1.5rem;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    padding-bottom: 1rem;
+.feed-section h3 { margin-bottom: 1rem; }
+
+.feed {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+    gap: 1.25rem;
 }
 
-.carousel-container::-webkit-scrollbar {
-    height: 8px;
-}
+.feed .post-card { display: flex; flex-direction: column; margin: 0; }
+.feed .post-meta { margin-top: auto; }
+.feed .post-content { margin-bottom: 0.75rem; }
 
-.carousel-container::-webkit-scrollbar-track {
-    background: #f1f1f1;
-    border-radius: 10px;
-}
-
-.carousel-container::-webkit-scrollbar-thumb {
-    background: #888;
-    border-radius: 10px;
-}
-
-.carousel-item {
-    flex: 0 0 280px;
-    scroll-snap-align: start;
+/* Le bouton « Choisir un fichier » du navigateur, aux couleurs du site */
+input[type="file"] { color: var(--grey); font-size: 0.9rem; min-width: 0; }
+input[type="file"]::file-selector-button {
+    margin-right: 0.75rem;
+    padding: 0.55rem 1.1rem;
+    border: 1px solid #cfe3f1;
+    border-radius: 999px;
+    background: #eef7fd;
+    color: var(--main-dark);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
 }
 
 /* ================================
@@ -1150,10 +1152,6 @@ main {
     .profile-avatar {
         width: 80px;
         height: 80px;
-    }
-
-    .carousel-item {
-        flex: 0 0 220px;
     }
 }
 
