@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.2.0] - 2026-12-22
+### Sécurité
+- Supprimer, aimer, suivre, débloquer, envoyer un message, se déconnecter et supprimer son compte passent par un POST avec un jeton CSRF. C'était jusqu'ici possible par un simple lien ; bloquer une publication en GET contournait aussi la vérification.
+- Les adresses e-mail des membres ne sortent plus dans la recherche ni dans les listes d'amis.
+- Une publication bloquée disparaît aussi de son lien direct et du profil de son auteur.
+- L'extension d'une image envoyée vient de son contenu, et son nom ne se devine plus. Cookies de session `HttpOnly` et `SameSite=Lax`.
+
+### Corrigé
+- Le profil d'un autre membre n'affiche plus « Mes publications » ni ses réglages, et permet enfin de le suivre ou de lui écrire.
+- Les limites de longueur comptent des caractères, et non des octets : un texte accentué n'est plus refusé trop tôt.
+- Un compte qui a écrit des messages peut être supprimé, depuis les paramètres du profil.
+- Un identifiant absurde donne une page 404 et non une erreur du serveur.
+- Les photos s'affichent dans la recherche et les listes d'amis.
+
+### Modifié
+- Routes en tableau, base commune aux contrôleurs et aux modèles, code et table inutilisés retirés.
+- 15 tests jouent le site par HTTP contre une vraie base.
+
+Base déjà installée : `ALTER TABLE messages DROP FOREIGN KEY messages_ibfk_1, DROP FOREIGN KEY messages_ibfk_2;` puis
+`ALTER TABLE messages ADD FOREIGN KEY (sender_id) REFERENCES users (id_user) ON DELETE CASCADE, ADD FOREIGN KEY (receiver_id) REFERENCES users (id_user) ON DELETE CASCADE;`
+
 ## [1.1.0] - 2026-12-14
 ### Ajouté
 - Protection CSRF (`csrf_token`, `csrf_field`, `csrf_verify`) sur connexion, inscription, posts, commentaires, profil et modération admin.
