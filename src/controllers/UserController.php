@@ -15,7 +15,7 @@ class UserController extends Controller
         $this->json(array_map(fn (array $user): array => [
             'id_user'  => (int) $user['id_user'],
             'username' => $user['username'],
-            'avatar'   => avatar_url($user['photo']),
+            'avatar'   => avatar_url($user['photo'], $user['username']),
         ], $found));
     }
 }

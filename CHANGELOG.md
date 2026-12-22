@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.2.1] - 2026-12-22
+### Corrigé
+- Les heures affichées avaient une ou deux heures de retard : la base est maintenant à l'heure de Paris.
+- Un mot très long élargissait la page d'administration au-delà de l'écran.
+- « 1 commentaires ».
+
+### Modifié
+- Sans photo de profil, chacun reçoit son initiale et sa couleur au lieu d'une silhouette grise.
+- Le fil est une grille lisible d'un coup d'œil, et non plus un carrousel à faire défiler.
+- README illustré par le vrai site.
+
 ## [1.2.0] - 2026-12-22
 ### Sécurité
 - Supprimer, aimer, suivre, débloquer, envoyer un message, se déconnecter et supprimer son compte passent par un POST avec un jeton CSRF. C'était jusqu'ici possible par un simple lien ; bloquer une publication en GET contournait aussi la vérification.

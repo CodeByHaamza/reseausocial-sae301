@@ -69,44 +69,40 @@
         <textarea name="content" placeholder="Écris quelque chose…" maxlength="280" required></textarea>
 
         <div class="create-post-actions">
-            <input type="file" name="image" accept="image/*">
+            <input type="file" name="image" accept="image/*" aria-label="Image">
             <button type="submit" class="btn primary">Publier</button>
         </div>
     </form>
 </section>
 
 
-<section class="carousel-section">
+<section class="feed-section">
     <h3>Dernières publications</h3>
 
     <?php if (!empty($recentPosts)): ?>
-        <div class="carousel-container">
+        <div class="feed">
             <?php foreach ($recentPosts as $post): ?>
                 <?php $postImg = upload_url($post['image_url'] ?? null); ?>
-                <div class="carousel-item">
-                    <div class="post-card">
-
-                        <div class="post-header">
-                            <img src="<?= e(avatar_url($post['photo'] ?? null)) ?>" class="avatar" alt="">
-                            <a href="?page=profile&action=show&id=<?= (int) $post['id_user'] ?>" class="username">
-                                <?= e($post['username']) ?>
-                            </a>
-                        </div>
-
-                        <p class="post-content"><?= e($post['contenu']) ?></p>
-
-                        <?php if ($postImg): ?>
-                            <img class="post-image" src="<?= e($postImg) ?>" alt="">
-                        <?php endif; ?>
-
-                        <div class="post-meta">
-                            <a href="?page=post&action=show&id=<?= (int) $post['id_tweet'] ?>">
-                                ❤️ <?= (int) $post['like_count'] ?> &nbsp;&nbsp; 💬 <?= (int) $post['comment_count'] ?>
-                            </a>
-                        </div>
-
+                <article class="post-card">
+                    <div class="post-header">
+                        <img src="<?= e(avatar_url($post['photo'], $post['username'])) ?>" class="avatar" alt="">
+                        <a href="?page=profile&action=show&id=<?= (int) $post['id_user'] ?>" class="username">
+                            <?= e($post['username']) ?>
+                        </a>
                     </div>
-                </div>
+
+                    <p class="post-content"><?= e($post['contenu']) ?></p>
+
+                    <?php if ($postImg): ?>
+                        <img class="post-image" src="<?= e($postImg) ?>" alt="">
+                    <?php endif; ?>
+
+                    <div class="post-meta">
+                        <a href="?page=post&action=show&id=<?= (int) $post['id_tweet'] ?>">
+                            ❤️ <?= (int) $post['like_count'] ?> &nbsp;&nbsp; 💬 <?= (int) $post['comment_count'] ?>
+                        </a>
+                    </div>
+                </article>
             <?php endforeach; ?>
         </div>
     <?php else: ?>

@@ -7,7 +7,7 @@
         
         <!-- En-tête du post -->
         <div class="post-header">
-            <img src="<?= e(avatar_url($post['photo'] ?? null)) ?>" 
+            <img src="<?= e(avatar_url($post['photo'], $post['username'])) ?>" 
                  class="post-avatar" 
                  alt="Avatar">
             <div>
@@ -33,7 +33,7 @@
         <!-- Statistiques -->
         <div class="post-stats">
             <span>❤️ <?= $post['like_count'] ?? 0 ?> J'aime</span>
-            <span>💬 <?= $post['comment_count'] ?? 0 ?> commentaires</span>
+            <span>💬 <?= plural((int) $post['comment_count'], 'commentaire') ?></span>
         </div>
         
         <!-- Actions -->
@@ -74,7 +74,7 @@
             <?php else: ?>
                 <?php foreach ($comments as $comment): ?>
                     <div class="comment-card">
-                        <img src="<?= e(avatar_url($comment['photo'] ?? null)) ?>" 
+                        <img src="<?= e(avatar_url($comment['photo'], $comment['username'])) ?>" 
                              class="comment-avatar" 
                              alt="Avatar">
                         <div class="comment-body">

@@ -173,6 +173,10 @@ class SocialFlowTest(unittest.TestCase):
         post = self.ana.publish("<script>alert(1)</script>")
         self.assertNotIn("<script>alert(1)", self.ana.open(f"page=post&action=show&id={post}")[1])
 
+    def test_without_a_photo_the_initial_is_shown(self):
+        page = self.ben.open("page=profile")[1]
+        self.assertIn(f"%3E{self.ben.name[0].upper()}%3C%2Ftext", page)
+
     def test_an_avatar_must_be_an_image(self):
         self.ana.open("page=profile")
         body, headers = upload("photo.png", b"<?php echo 1;", self.ana.token)
