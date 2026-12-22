@@ -1,68 +1,65 @@
+// La conversation ouverte : elle se rafraîchit seule tant que l'onglet est visible.
+
 document.addEventListener("DOMContentLoaded", () => {
-    const chatBox = document.getElementById("chatMessages");
+    const REFRESH_MS = 2500;
+    const box = document.getElementById("chatMessages");
     const input = document.getElementById("messageInput");
     const form = document.getElementById("sendForm");
-    const targetId = document.getElementById("toUser")?.value;
+    const target = document.getElementById("toUser")?.value;
+    if (!box || !input || !form || !target) return;
 
-    if (!chatBox || !input || !form || !targetId) return;
+    let shown = 0;
 
-    function fetchMessages() {
+    const bubble = (message) => {
+        const text = document.createElement("div");
+        text.className = "chat-content";
+        text.textContent = message.contenu;
+        const time = document.createElement("div");
+        time.className = "chat-time";
+        time.textContent = new Date(message.date_envoi.replace(" ", "T"))
+            .toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        const node = document.createElement("div");
+        node.className = `chat-bubble ${String(message.sender_id) === target ? "theirs" : "mine"}`;
+        node.append(text, time);
+        return node;
+    };
+
+    const refresh = async () => {
         if (document.hidden) return;
-        fetch(`?page=fetchMessages&to=${encodeURIComponent(targetId)}`)
-            .then(res => {
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                return res.json();
-            })
-            .then(messages => {
-                chatBox.innerHTML = "";
-                messages.forEach(msg => {
-                    const bubble = document.createElement("div");
-                    bubble.classList.add(
-                        "chat-bubble",
-                        msg.sender_id == window.currentUserId ? "mine" : "theirs"
-                    );
-                    bubble.innerHTML = `
-                        <div class="chat-content">${escapeHtml(msg.contenu)}</div>
-                        <div class="chat-time">${formatTime(msg.date_envoi)}</div>
-                    `;
-                    chatBox.appendChild(bubble);
-                });
-                chatBox.scrollTop = chatBox.scrollHeight;
-            })
-            .catch(err => console.error("Erreur polling messages:", err));
-    }
+        try {
+            const answer = await fetch(`?page=fetchMessages&to=${target}`);
+            if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
+            const messages = await answer.json();
+            // Rien de neuf : ne pas ramener en bas quelqu'un qui relit le début.
+            if (messages.length === shown) return;
+            shown = messages.length;
+            box.replaceChildren(...messages.map(bubble));
+            box.scrollTop = box.scrollHeight;
+        } catch (error) {
+            console.error("Lecture des messages impossible :", error);
+        }
+    };
 
-    form.addEventListener("submit", (e) => {
-        e.preventDefault();
-        const text = input.value.trim();
-        if (text === "") return;
-
-        fetch("?page=sendMessage", {
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const content = input.value.trim();
+        if (content === "") return;
+        const answer = await fetch("?page=sendMessage", {
             method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: `to=${encodeURIComponent(targetId)}&content=${encodeURIComponent(text)}`
-        })
-        .then(() => {
-            input.value = "";
-            fetchMessages();
-        })
-        .catch(err => console.error("Erreur envoi message:", err));
+            body: new URLSearchParams({
+                to: target, content,
+                csrf_token: document.querySelector('meta[name="csrf-token"]').content,
+            }),
+        }).catch(() => null);
+        if (!answer?.ok) {
+            alert("Le message n'est pas parti. Recharge la page et réessaie.");
+            return;
+        }
+        input.value = "";
+        refresh();
     });
 
-    fetchMessages();
-    const timer = setInterval(fetchMessages, 2500);
-    document.addEventListener("visibilitychange", () => {
-        if (!document.hidden) fetchMessages();
-    });
-    window.addEventListener("beforeunload", () => clearInterval(timer));
-
-    function escapeHtml(text) {
-        const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" };
-        return String(text ?? "").replace(/[&<>"']/g, m => map[m]);
-    }
-
-    function formatTime(dateStr) {
-        const d = new Date(dateStr);
-        return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    }
+    refresh();
+    setInterval(refresh, REFRESH_MS);
+    document.addEventListener("visibilitychange", refresh);
 });

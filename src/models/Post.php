@@ -1,311 +1,106 @@
 <?php
-require_once __DIR__ . '/../config/database.php'; // IMPORTANT : respect casse Linux
 
-class Post
+declare(strict_types=1);
+
+require_once __DIR__ . '/Model.php';
+
+class Post extends Model
 {
-    private PDO $db;
+    /** Les posts visibles : ceux que la modération a bloqués n'en font jamais partie. */
+    private const VISIBLE = '
+        SELECT t.*, u.username, u.photo,
+               (SELECT COUNT(*) FROM likes l WHERE l.id_tweet = t.id_tweet) AS like_count,
+               (SELECT COUNT(*) FROM comments c WHERE c.id_tweet = t.id_tweet) AS comment_count
+        FROM tweets t
+        JOIN users u ON u.id_user = t.id_user
+        WHERE NOT EXISTS (SELECT 1 FROM blocked_tweets b WHERE b.id_tweet = t.id_tweet)';
+    private const RECENT_FIRST = ' ORDER BY t.date_publication DESC, t.id_tweet DESC';
 
-    public function __construct()
+    public function findById(int $postId): ?array
     {
-        $this->db = Database::getConnection();
+        return $this->row(self::VISIBLE . ' AND t.id_tweet = ?', [$postId]);
     }
 
-    /**
-     * Récupère tous les posts d'un utilisateur
-     */
-    public function getPostsByUser($userId)
+    public function getPostsByUser(int $userId): array
     {
-        $stmt = $this->db->prepare("
-            SELECT t.*, u.username, u.photo, u.bio,
-                   COUNT(DISTINCT l.id_like) as like_count,
-                   COUNT(DISTINCT c.id_comment) as comment_count
-            FROM tweets t
-            INNER JOIN users u ON t.id_user = u.id_user
-            LEFT JOIN likes l ON t.id_tweet = l.id_tweet
-            LEFT JOIN comments c ON t.id_tweet = c.id_tweet
-            WHERE t.id_user = ?
-            GROUP BY t.id_tweet
-            ORDER BY t.date_publication DESC
-        ");
-        $stmt->execute([$userId]);
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return $this->rows(self::VISIBLE . ' AND t.id_user = ?' . self::RECENT_FIRST, [$userId]);
     }
 
-    /**
-     * Récupère le fil d'actualité (posts des utilisateurs suivis + propres posts)
-     */
-    public function getFeed($userId, $limit = 50)
+    /** Les posts d'un membre et de ceux qu'il suit. */
+    public function getFeed(int $userId, int $limit = 50): array
     {
-        $stmt = $this->db->prepare("
-            SELECT t.*, u.username, u.photo,
-                   COUNT(DISTINCT l.id_like) as like_count,
-                   COUNT(DISTINCT c.id_comment) as comment_count,
-                   EXISTS(
-                       SELECT 1 FROM likes
-                       WHERE likes.id_tweet = t.id_tweet
-                       AND likes.id_user = ?
-                   ) as user_liked
-            FROM tweets t
-            INNER JOIN users u ON t.id_user = u.id_user
-            LEFT JOIN likes l ON t.id_tweet = l.id_tweet
-            LEFT JOIN comments c ON t.id_tweet = c.id_tweet
-            WHERE (t.id_user IN (
-                SELECT followed_id FROM follows WHERE follower_id = ?
-            )
-            OR t.id_user = ?)
-            AND t.id_tweet NOT IN (SELECT id_tweet FROM blocked_tweets)
-            GROUP BY t.id_tweet
-            ORDER BY t.date_publication DESC
-            LIMIT ?
-        ");
-        $stmt->bindValue(1, (int) $userId, PDO::PARAM_INT);
-        $stmt->bindValue(2, (int) $userId, PDO::PARAM_INT);
-        $stmt->bindValue(3, (int) $userId, PDO::PARAM_INT);
-        $stmt->bindValue(4, (int) $limit, PDO::PARAM_INT);
-        $stmt->execute();
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return $this->rows(self::VISIBLE . '
+            AND (t.id_user = ? OR t.id_user IN (SELECT followed_id FROM follows WHERE follower_id = ?))'
+            . self::RECENT_FIRST . ' LIMIT ?', [$userId, $userId, $limit]);
     }
 
-    /**
-     * Récupère tous les posts (pour admin ou page d'exploration)
-     */
-    public function getAllPosts($limit = 50, $offset = 0)
+    public function getAllPosts(int $limit = 50): array
     {
-        $stmt = $this->db->prepare("
-            SELECT t.*, u.username, u.photo,
-                   COUNT(DISTINCT l.id_like) as like_count,
-                   COUNT(DISTINCT c.id_comment) as comment_count
-            FROM tweets t
-            INNER JOIN users u ON t.id_user = u.id_user
-            LEFT JOIN likes l ON t.id_tweet = l.id_tweet
-            LEFT JOIN comments c ON t.id_tweet = c.id_tweet
-            WHERE t.id_tweet NOT IN (SELECT id_tweet FROM blocked_tweets)
-            GROUP BY t.id_tweet
-            ORDER BY t.date_publication DESC
-            LIMIT ? OFFSET ?
-        ");
-        $stmt->bindValue(1, (int) $limit, PDO::PARAM_INT);
-        $stmt->bindValue(2, (int) $offset, PDO::PARAM_INT);
-        $stmt->execute();
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return $this->rows(self::VISIBLE . self::RECENT_FIRST . ' LIMIT ?', [$limit]);
     }
 
-    /**
-     * Crée un nouveau post
-     */
-    public function create($userId, $content, $imageUrl = null)
+    public function create(int $userId, string $content, ?string $image): void
     {
-        $stmt = $this->db->prepare("
-            INSERT INTO tweets (id_user, contenu, image_url, date_publication)
-            VALUES (?, ?, ?, NOW())
-        ");
-
-        if ($stmt->execute([$userId, $content, $imageUrl])) {
-            return $this->db->lastInsertId();
-        }
-        return false;
+        $this->run('INSERT INTO tweets (id_user, contenu, image_url) VALUES (?, ?, ?)', [$userId, $content, $image]);
     }
 
-    /**
-     * Récupère un post par son ID
-     */
-    public function findById($postId)
+    /** Faux si ce post n'est pas à ce membre. */
+    public function delete(int $postId, int $userId): bool
     {
-        $stmt = $this->db->prepare("
-            SELECT t.*, u.username, u.photo, u.bio,
-                   COUNT(DISTINCT l.id_like) as like_count,
-                   COUNT(DISTINCT c.id_comment) as comment_count
-            FROM tweets t
-            INNER JOIN users u ON t.id_user = u.id_user
-            LEFT JOIN likes l ON t.id_tweet = l.id_tweet
-            LEFT JOIN comments c ON t.id_tweet = c.id_tweet
-            WHERE t.id_tweet = ?
-            GROUP BY t.id_tweet
-        ");
-        $stmt->execute([$postId]);
-        return $stmt->fetch(PDO::FETCH_ASSOC);
+        return $this->run('DELETE FROM tweets WHERE id_tweet = ? AND id_user = ?', [$postId, $userId])->rowCount() === 1;
     }
 
-    /**
-     * Supprime un post
-     */
-    public function delete($postId, $userId)
+    /* ------------------------------------------- likes et commentaires */
+
+    public function hasLiked(int $postId, int $userId): bool
     {
-        $stmt = $this->db->prepare("
-            DELETE FROM tweets
-            WHERE id_tweet = ? AND id_user = ?
-        ");
-        return $stmt->execute([$postId, $userId]);
+        return $this->row('SELECT 1 FROM likes WHERE id_tweet = ? AND id_user = ?', [$postId, $userId]) !== null;
     }
 
-    /**
-     * Met à jour le contenu d'un post
-     */
-    public function update($postId, $userId, $content)
+    public function like(int $postId, int $userId): void
     {
-        $stmt = $this->db->prepare("
-            UPDATE tweets
-            SET contenu = ?
-            WHERE id_tweet = ? AND id_user = ?
-        ");
-        return $stmt->execute([$content, $postId, $userId]);
+        $this->run('INSERT IGNORE INTO likes (id_tweet, id_user, created_at) VALUES (?, ?, NOW())', [$postId, $userId]);
     }
 
-    /**
-     * Compte le nombre de posts d'un utilisateur
-     */
-    public function countByUser($userId)
+    public function unlike(int $postId, int $userId): void
     {
-        $stmt = $this->db->prepare("
-            SELECT COUNT(*) as count
-            FROM tweets
-            WHERE id_user = ?
-        ");
-        $stmt->execute([$userId]);
-        $result = $stmt->fetch(PDO::FETCH_ASSOC);
-        return $result['count'] ?? 0;
+        $this->run('DELETE FROM likes WHERE id_tweet = ? AND id_user = ?', [$postId, $userId]);
     }
 
-    /**
-     * Récupère les commentaires d'un post
-     */
-    public function getComments($postId)
+    public function getComments(int $postId): array
     {
-        $stmt = $this->db->prepare("
+        return $this->rows('
             SELECT c.*, u.username, u.photo
             FROM comments c
-            INNER JOIN users u ON c.id_user = u.id_user
+            JOIN users u ON u.id_user = c.id_user
             WHERE c.id_tweet = ?
-            ORDER BY c.date_commentaire DESC
-        ");
-        $stmt->execute([$postId]);
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+            ORDER BY c.date_commentaire DESC, c.id_comment DESC', [$postId]);
     }
 
-    /**
-     * Ajoute un commentaire à un post
-     */
-    public function addComment($postId, $userId, $content)
+    public function addComment(int $postId, int $userId, string $content): void
     {
-        $stmt = $this->db->prepare("
-            INSERT INTO comments (id_user, id_tweet, contenu, date_commentaire)
-            VALUES (?, ?, ?, NOW())
-        ");
-        return $stmt->execute([$userId, $postId, $content]);
+        $this->run('INSERT INTO comments (id_tweet, id_user, contenu, date_commentaire) VALUES (?, ?, ?, NOW())', [$postId, $userId, $content]);
     }
 
-    /**
-     * Like un post
-     */
-    public function like($postId, $userId)
+    /* ------------------------------------------------------- modération */
+
+    public function getBlockedPosts(): array
     {
-        try {
-            $stmt = $this->db->prepare("
-                INSERT INTO likes (id_user, id_tweet, created_at)
-                VALUES (?, ?, NOW())
-            ");
-            return $stmt->execute([$userId, $postId]);
-        } catch (PDOException $e) {
-            return false;
-        }
+        return $this->rows('
+            SELECT b.id_tweet, b.reason, t.contenu, u.username
+            FROM blocked_tweets b
+            JOIN tweets t ON t.id_tweet = b.id_tweet
+            JOIN users u ON u.id_user = t.id_user
+            ORDER BY b.date_block DESC');
     }
 
-    /**
-     * Unlike un post
-     */
-    public function unlike($postId, $userId)
+    public function blockPost(int $postId, int $adminId, string $reason): void
     {
-        $stmt = $this->db->prepare("
-            DELETE FROM likes
-            WHERE id_user = ? AND id_tweet = ?
-        ");
-        return $stmt->execute([$userId, $postId]);
+        $this->run('INSERT INTO blocked_tweets (id_tweet, id_admin, reason, date_block) VALUES (?, ?, ?, NOW())', [$postId, $adminId, $reason]);
     }
 
-    /**
-     * Vérifie si un utilisateur a liké un post
-     */
-    public function hasLiked($postId, $userId)
+    public function unblockPost(int $postId): void
     {
-        $stmt = $this->db->prepare("
-            SELECT COUNT(*) as count
-            FROM likes
-            WHERE id_user = ? AND id_tweet = ?
-        ");
-        $stmt->execute([$userId, $postId]);
-        $result = $stmt->fetch(PDO::FETCH_ASSOC);
-        return $result['count'] > 0;
-    }
-
-    /**
-     * Recherche des posts
-     */
-    public function search($query, $limit = 50)
-    {
-        $stmt = $this->db->prepare("
-            SELECT t.*, u.username, u.photo,
-                   COUNT(DISTINCT l.id_like) as like_count,
-                   COUNT(DISTINCT c.id_comment) as comment_count
-            FROM tweets t
-            INNER JOIN users u ON t.id_user = u.id_user
-            LEFT JOIN likes l ON t.id_tweet = l.id_tweet
-            LEFT JOIN comments c ON t.id_tweet = c.id_tweet
-            WHERE t.contenu LIKE ? OR u.username LIKE ?
-            GROUP BY t.id_tweet
-            ORDER BY t.date_publication DESC
-            LIMIT ?
-        ");
-        $searchTerm = '%' . $query . '%';
-        $stmt->bindValue(1, $searchTerm, PDO::PARAM_STR);
-        $stmt->bindValue(2, $searchTerm, PDO::PARAM_STR);
-        $stmt->bindValue(3, (int) $limit, PDO::PARAM_INT);
-        $stmt->execute();
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
-    }
-
-    /**
-     * Récupère les posts bloqués (pour admin)
-     */
-    public function getBlockedPosts()
-    {
-        $stmt = $this->db->prepare("
-            SELECT bt.*, t.contenu, t.date_publication,
-                   u.username as author_username,
-                   a.email as admin_email
-            FROM blocked_tweets bt
-            INNER JOIN tweets t ON bt.id_tweet = t.id_tweet
-            INNER JOIN users u ON t.id_user = u.id_user
-            INNER JOIN admins a ON bt.id_admin = a.id_admin
-            ORDER BY bt.date_block DESC
-        ");
-        $stmt->execute();
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
-    }
-
-    /**
-     * Bloque un post (admin)
-     */
-    public function blockPost($postId, $adminId, $reason = null)
-    {
-        $stmt = $this->db->prepare("
-            INSERT INTO blocked_tweets (id_tweet, id_admin, reason, date_block)
-            VALUES (?, ?, ?, NOW())
-        ");
-        return $stmt->execute([$postId, $adminId, $reason]);
-    }
-
-    /**
-     * Vérifie si un post est bloqué
-     */
-    public function isBlocked($postId)
-    {
-        $stmt = $this->db->prepare("
-            SELECT COUNT(*) as count
-            FROM blocked_tweets
-            WHERE id_tweet = ?
-        ");
-        $stmt->execute([$postId]);
-        $result = $stmt->fetch(PDO::FETCH_ASSOC);
-        return $result['count'] > 0;
+        $this->run('DELETE FROM blocked_tweets WHERE id_tweet = ?', [$postId]);
     }
 }

@@ -4,11 +4,7 @@
     <h2>Connexion</h2>
     
     <?php if (isset($error)): ?>
-        <p class="auth-error"><?= htmlspecialchars($error) ?></p>
-    <?php endif; ?>
-    
-    <?php if (isset($_GET['success'])): ?>
-        <p class="auth-success">Compte créé avec succès !</p>
+        <p class="auth-error"><?= e($error) ?></p>
     <?php endif; ?>
     
     <form action="index.php?page=login&action=submit" method="post" class="auth-form">

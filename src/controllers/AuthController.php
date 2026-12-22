@@ -1,118 +1,78 @@
 <?php
 
+declare(strict_types=1);
+
 require_once __DIR__ . '/../models/User.php';
 require_once __DIR__ . '/../models/Admin.php';
 
-class AuthController
+class AuthController extends Controller
 {
-    public function __construct()
+    private const PASSWORD_MIN = 6;
+
+    public function login(): void
     {
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
+        $this->render('auth/login');
     }
 
-    public function register()
+    public function register(): void
     {
-        require __DIR__ . '/../views/auth/register.php';
+        $this->render('auth/register');
     }
 
-    public function registerPost()
+    public function registerPost(): void
     {
-        if (!csrf_verify()) {
-            http_response_code(403);
-            $error = 'Jeton CSRF invalide. Veuillez réessayer.';
-            require __DIR__ . '/../views/auth/register.php';
+        $this->requirePost();
+        $users = new User();
+        $email = $this->text('email');
+        $username = $this->text('username');
+        $password = $this->text('password');
+
+        $error = match (true) {
+            !filter_var($email, FILTER_VALIDATE_EMAIL) => 'Email invalide.',
+            (bool) $users->findByEmail($email)         => 'Cet email est déjà utilisé.',
+            strlen($password) < self::PASSWORD_MIN     => 'Mot de passe trop court (min. ' . self::PASSWORD_MIN . ' caractères).',
+            default                                    => $users->usernameError($username),
+        };
+        if ($error !== null) {
+            $this->render('auth/register', ['error' => $error]);
             return;
         }
-        $email    = trim($_POST['email'] ?? '');
-        $username = trim($_POST['username'] ?? '');
-        $password = trim($_POST['password'] ?? '');
-
-        $userModel = new User();
-
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $error = 'Email invalide.';
-        } elseif ($userModel->findByEmail($email)) {
-            $error = 'Cet email est déjà utilisé.';
-        } elseif ($userModel->findByUsername($username)) {
-            $error = "Nom d'utilisateur déjà pris.";
-        } elseif (strlen($password) < 6) {
-            $error = 'Mot de passe trop court (min. 6 caractères).';
-        }
-
-        if (isset($error)) {
-            require __DIR__ . '/../views/auth/register.php';
-            return;
-        }
-
-        $userModel->createUser($email, $username, $password);
-        $user = $userModel->findByEmail($email);
-
-        $this->hydrateUserSession($user);
-        header('Location: index.php?page=home');
-        exit;
+        $users->createUser($email, $username, $password);
+        $this->openSession($users->findByEmail($email));
     }
 
-    public function login()
+    public function loginPost(): void
     {
-        require __DIR__ . '/../views/auth/login.php';
-    }
+        $this->requirePost();
+        $email = $this->text('email');
+        $password = $this->text('password');
 
-    public function loginPost()
-    {
-        if (!csrf_verify()) {
-            http_response_code(403);
-            $error = 'Jeton CSRF invalide. Veuillez réessayer.';
-            require __DIR__ . '/../views/auth/login.php';
-            return;
-        }
-        $email    = trim($_POST['email'] ?? '');
-        $password = trim($_POST['password'] ?? '');
-
-        $adminModel = new Admin();
-        $admin = $adminModel->verifyLogin($email, $password);
+        $admin = (new Admin())->verifyLogin($email, $password);
         if ($admin) {
             session_regenerate_id(true);
-            $_SESSION['admin'] = [
-                'id_admin' => (int) $admin['id_admin'],
-                'email'    => $admin['email'],
-            ];
-            header('Location: index.php?page=admin&action=dashboard');
-            exit;
+            $_SESSION = ['admin' => ['id_admin' => (int) $admin['id_admin'], 'email' => $admin['email']]];
+            $this->redirect('page=admin');
         }
-
-        $userModel = new User();
-        $user = $userModel->verifyLogin($email, $password);
-
+        $user = (new User())->verifyLogin($email, $password);
         if (!$user) {
-            $error = 'Identifiants incorrects.';
-            require __DIR__ . '/../views/auth/login.php';
+            $this->render('auth/login', ['error' => 'Identifiants incorrects.']);
             return;
         }
-
-        $this->hydrateUserSession($user);
-        header('Location: index.php?page=home');
-        exit;
+        $this->openSession($user);
     }
 
-    public function logout()
+    public function logout(): void
     {
+        $this->requirePost();
         $_SESSION = [];
         session_destroy();
-        header('Location: index.php?page=login');
-        exit;
+        $this->redirect('page=login');
     }
 
-    private function hydrateUserSession(array $user): void
+    private function openSession(array $user): never
     {
         session_regenerate_id(true);
-        $_SESSION['user_id']  = (int) $user['id_user'];
-        $_SESSION['username'] = $user['username'];
-        $_SESSION['user']     = [
-            'id_user'  => (int) $user['id_user'],
-            'username' => $user['username'],
-            'email'    => $user['email'],
-        ];
+        $_SESSION = ['user' => ['id_user' => (int) $user['id_user'], 'username' => $user['username']]];
+        $this->redirect('page=home');
     }
 }

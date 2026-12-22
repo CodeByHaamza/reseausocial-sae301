@@ -7,24 +7,24 @@
         
         <!-- En-tête du post -->
         <div class="post-header">
-            <img src="<?= htmlspecialchars(avatar_url($post['photo'] ?? null)) ?>" 
+            <img src="<?= e(avatar_url($post['photo'] ?? null)) ?>" 
                  class="post-avatar" 
                  alt="Avatar">
             <div>
                 <a href="index.php?page=profile&action=show&id=<?= $post['id_user'] ?>" class="post-author">
-                    <strong><?= htmlspecialchars($post['username']) ?></strong>
+                    <strong><?= e($post['username']) ?></strong>
                 </a>
-                <span class="post-date"><?= date('d/m/Y à H:i', strtotime($post['date_publication'])) ?></span>
+                <span class="post-date"><?= format_date($post['date_publication']) ?></span>
             </div>
         </div>
         
         <!-- Contenu du post -->
         <div class="post-content">
-            <p><?= nl2br(htmlspecialchars($post['contenu'])) ?></p>
+            <p><?= nl2br(e($post['contenu'])) ?></p>
             
-            <?php $detailImg = post_image_url($post['image_url'] ?? null); ?>
+            <?php $detailImg = upload_url($post['image_url'] ?? null); ?>
             <?php if ($detailImg): ?>
-                <img src="<?= htmlspecialchars($detailImg) ?>" 
+                <img src="<?= e($detailImg) ?>" 
                      class="post-image" 
                      alt="Image du post">
             <?php endif; ?>
@@ -38,22 +38,12 @@
         
         <!-- Actions -->
         <div class="post-actions">
-            <?php if ($hasLiked): ?>
-                <a href="index.php?page=post&action=unlike&id=<?= $post['id_tweet'] ?>" class="btn-action liked">
-                    ❤️ J'aime plus
-                </a>
-            <?php else: ?>
-                <a href="index.php?page=post&action=like&id=<?= $post['id_tweet'] ?>" class="btn-action">
-                    🤍 J'aime
-                </a>
-            <?php endif; ?>
-            
-            <?php if ($post['id_user'] == $_SESSION['user_id']): ?>
-                <a href="index.php?page=post&action=delete&id=<?= $post['id_tweet'] ?>" 
-                   class="btn-action danger"
-                   onclick="return confirm('Supprimer ce post ?')">
-                    🗑️ Supprimer
-                </a>
+            <?php $target = '&id=' . (int) $post['id_tweet']; ?>
+            <?= $hasLiked
+                ? post_button("page=post&action=unlike$target", "❤️ Je n'aime plus", 'btn-action liked')
+                : post_button("page=post&action=like$target", "🤍 J'aime", 'btn-action') ?>
+            <?php if ((int) $post['id_user'] === current_user_id()): ?>
+                <?= post_button("page=post&action=delete$target", '🗑️ Supprimer', 'btn-action danger', 'Supprimer ce post ?') ?>
             <?php endif; ?>
         </div>
     </div>
@@ -64,16 +54,8 @@
         
         <!-- Formulaire d'ajout de commentaire -->
         <div class="comment-form">
-            <?php if (isset($_SESSION['error'])): ?>
-                <p class="error"><?= htmlspecialchars($_SESSION['error']) ?></p>
-                <?php unset($_SESSION['error']); ?>
-            <?php endif; ?>
-            
-            <?php if (isset($_SESSION['success'])): ?>
-                <p class="success"><?= htmlspecialchars($_SESSION['success']) ?></p>
-                <?php unset($_SESSION['success']); ?>
-            <?php endif; ?>
-            
+            <?php require __DIR__ . '/include/flash.php'; ?>
+
             <form action="index.php?page=post&action=comment&id=<?= $post['id_tweet'] ?>" method="post">
                 <?= csrf_field() ?>
                 <textarea name="comment" 
@@ -92,19 +74,19 @@
             <?php else: ?>
                 <?php foreach ($comments as $comment): ?>
                     <div class="comment-card">
-                        <img src="<?= htmlspecialchars(avatar_url($comment['photo'] ?? null)) ?>" 
+                        <img src="<?= e(avatar_url($comment['photo'] ?? null)) ?>" 
                              class="comment-avatar" 
                              alt="Avatar">
                         <div class="comment-body">
                             <div class="comment-header">
                                 <a href="index.php?page=profile&action=show&id=<?= $comment['id_user'] ?>">
-                                    <strong><?= htmlspecialchars($comment['username']) ?></strong>
+                                    <strong><?= e($comment['username']) ?></strong>
                                 </a>
                                 <span class="comment-date">
-                                    <?= date('d/m/Y à H:i', strtotime($comment['date_commentaire'])) ?>
+                                    <?= format_date($comment['date_commentaire']) ?>
                                 </span>
                             </div>
-                            <p class="comment-text"><?= nl2br(htmlspecialchars($comment['contenu'])) ?></p>
+                            <p class="comment-text"><?= nl2br(e($comment['contenu'])) ?></p>
                         </div>
                     </div>
                 <?php endforeach; ?>

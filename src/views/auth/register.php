@@ -4,7 +4,7 @@
     <h2>Créer un compte</h2>
     
     <?php if (isset($error)): ?>
-        <p class="auth-error"><?= htmlspecialchars($error) ?></p>
+        <p class="auth-error"><?= e($error) ?></p>
     <?php endif; ?>
     
     <form action="index.php?page=register&action=submit" method="post" class="auth-form">

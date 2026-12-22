@@ -1,61 +1,34 @@
 <?php
-require_once __DIR__ . '/../config/database.php';
 
-class Message
+declare(strict_types=1);
+
+require_once __DIR__ . '/Model.php';
+
+class Message extends Model
 {
-    private PDO $db;
-
-    public function __construct()
-    {
-        $this->db = Database::getConnection();
-    }
-
-    // Récupère la liste des conversations
+    /** Les contacts de ce membre, le plus récent d'abord. */
     public function getConversationsList(int $userId): array
     {
-        // J'ai renommé l'alias 'user_id' en 'other_user' pour matcher ta vue
-        $stmt = $this->db->prepare("
-            SELECT 
-                CASE 
-                    WHEN m.sender_id = ? THEN m.receiver_id
-                    ELSE m.sender_id
-                END as other_user, -- <--- C'est ici que ça change pour ta vue
-                MAX(m.date_envoi) as last_message_time
+        return $this->rows('
+            SELECT u.id_user, u.username, u.photo, MAX(m.date_envoi) AS last_message_time
             FROM messages m
-            WHERE m.sender_id = ? OR m.receiver_id = ?
-            GROUP BY other_user
-            ORDER BY last_message_time DESC
-        ");
-        
-        $stmt->execute([$userId, $userId, $userId]);
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+            JOIN users u ON u.id_user = IF(m.sender_id = ?, m.receiver_id, m.sender_id)
+            WHERE ? IN (m.sender_id, m.receiver_id)
+            GROUP BY u.id_user, u.username, u.photo
+            ORDER BY last_message_time DESC', [$userId, $userId]);
     }
 
-    // Récupère la conversation (utilisé par le JS)
-    public function getConversation(int $user1Id, int $user2Id): array
+    public function getConversation(int $first, int $second): array
     {
-        $stmt = $this->db->prepare("
-            SELECT m.*, 
-                   u.username as sender_username,
-                   u.photo as sender_photo
-            FROM messages m
-            JOIN users u ON u.id_user = m.sender_id
-            WHERE (m.sender_id = ? AND m.receiver_id = ?)
-               OR (m.sender_id = ? AND m.receiver_id = ?)
-            ORDER BY m.date_envoi ASC
-        ");
-        $stmt->execute([$user1Id, $user2Id, $user2Id, $user1Id]);
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return $this->rows('
+            SELECT id_message, sender_id, contenu, date_envoi
+            FROM messages
+            WHERE (sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)
+            ORDER BY date_envoi, id_message', [$first, $second, $second, $first]);
     }
 
-    public function sendMessage(int $senderId, int $receiverId, string $content): bool
+    public function sendMessage(int $senderId, int $receiverId, string $content): void
     {
-        if (empty(trim($content))) return false;
-
-        $stmt = $this->db->prepare("
-            INSERT INTO messages (sender_id, receiver_id, contenu, date_envoi)
-            VALUES (?, ?, ?, NOW())
-        ");
-        return $stmt->execute([$senderId, $receiverId, $content]);
+        $this->run('INSERT INTO messages (sender_id, receiver_id, contenu) VALUES (?, ?, ?)', [$senderId, $receiverId, $content]);
     }
 }
