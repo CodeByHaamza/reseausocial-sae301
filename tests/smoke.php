@@ -31,7 +31,7 @@ if (count($feed) === 0) {
     exit(1);
 }
 
-$all = $postModel->getAllPosts(10, 0);
+$all = $postModel->getAllPosts(10);
 if (count($all) === 0) {
     fwrite(STDERR, "FAIL: expected seeded tweets\n");
     exit(1);
