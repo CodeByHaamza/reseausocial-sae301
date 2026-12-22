@@ -1,86 +1,48 @@
 <?php
 
+declare(strict_types=1);
+
 require_once __DIR__ . '/../models/Message.php';
 require_once __DIR__ . '/../models/User.php';
 
-class MessageController
+class MessageController extends Controller
 {
-    public function __construct()
+    private const MAX_LENGTH = 1000;
+
+    public function index(): void
     {
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
+        $userId = $this->userId();
+        $this->render('message', [
+            'conversations' => (new Message())->getConversationsList($userId),
+            'targetUser'    => isset($_GET['to']) ? $this->contact($userId, $_GET) : null,
+        ]);
     }
 
-    /** 🔥 Page principale de messagerie */
-    public function index()
+    /** Appelée par messages.js. */
+    public function send(): void
     {
-        // Vérification connexion
-        if (!isset($_SESSION['user']['id_user'])) {
-            header("Location: index.php?page=login");
-            exit;
+        $userId = $this->userId();
+        $this->requirePost();
+        $target = $this->contact($userId, $_POST);
+        $content = $this->text('content');
+        if ($content === '' || mb_strlen($content) > self::MAX_LENGTH) {
+            throw new HttpError(422, 'Un message fait de 1 à ' . self::MAX_LENGTH . ' caractères.');
         }
-
-        $messageModel = new Message();
-        $userModel = new User();
-
-        $currentUser = $_SESSION['user']['id_user'];
-        $target = $_GET['to'] ?? null;
-
-        // 📌 Liste des discussions
-        $conversationList = $messageModel->getConversationsList($currentUser);
-
-        $messages = [];
-        $targetUser = null;
-
-        if ($target) {
-
-            // 📌 Récupération des messages
-            $messages = $messageModel->getConversation($currentUser, $target);
-
-            // 📌 Récupération informations du contact (correction : findById)
-            $targetUser = $userModel->findById($target);
-        }
-
-        // 📌 Vue
-        require __DIR__ . '/../views/message.php';
+        (new Message())->sendMessage($userId, (int) $target['id_user'], $content);
+        $this->json(['ok' => true]);
     }
 
-    /** ✉️ Envoi d’un message via AJAX */
-    public function send()
+    /** Appelée par messages.js. */
+    public function fetch(): void
     {
-        if (!isset($_SESSION['user']['id_user'])) {
-            http_response_code(403);
-            exit;
-        }
-
-        $from = $_SESSION['user']['id_user'];
-        $to = $_POST['to'] ?? null;
-        $content = trim($_POST['content'] ?? "");
-
-        if ($to && $content !== "") {
-            $messageModel = new Message();
-            $messageModel->sendMessage($from, $to, $content);
-        }
-
-        echo "OK";
+        $userId = $this->userId();
+        $target = $this->contact($userId, $_GET);
+        $this->json((new Message())->getConversation($userId, (int) $target['id_user']));
     }
 
-    /** 🔄 Récupération AJAX des messages */
-    public function fetch()
+    private function contact(int $userId, array $source): array
     {
-        if (!isset($_SESSION['user']['id_user'])) {
-            http_response_code(403);
-            exit;
-        }
-
-        $from = $_SESSION['user']['id_user'];
-        $to = $_GET['to'] ?? null;
-
-        if ($to) {
-            $messageModel = new Message();
-            header('Content-Type: application/json');
-            echo json_encode($messageModel->getConversation($from, $to));
-        }
+        $id = $this->id('to', $source);
+        return ($id === $userId ? null : (new User())->findById($id)) ?: $this->notFound();
     }
 }

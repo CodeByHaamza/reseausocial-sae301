@@ -2,176 +2,123 @@
 
 <div class="profile-page">
 
+    <?php require __DIR__ . '/include/flash.php'; ?>
+
     <div class="profile-header">
-        <img src="<?= htmlspecialchars(avatar_url($user['photo'] ?? null)) ?>" 
-             class="profile-avatar" alt="Avatar">
+        <img src="<?= e(avatar_url($user['photo'])) ?>" class="profile-avatar" alt="">
 
         <div class="profile-info">
-            <h2><?= htmlspecialchars($user['username']) ?></h2>
-            <p class="profile-bio">
-                <?= nl2br(htmlspecialchars($user['bio'] ?? "Aucune bio pour l'instant.")) ?>
-            </p>
-            <span class="profile-date">
-                Membre depuis : <?= date("d/m/Y", strtotime($user['created_at'])) ?>
-            </span>
-        </div>
-    </div>
-
-    <!-- NAV TABS -->
-    <div class="profile-tabs">
-        <button class="tab-btn active" data-tab="posts">Publications</button>
-        <button class="tab-btn" data-tab="settings">Paramètres</button>
-        <button class="tab-btn" data-tab="friends">Amis</button>
-    </div>
-
-    <!-- ------------------------ -->
-    <!--       TAB : POSTS        -->
-    <!-- ------------------------ -->
-    <div class="tab-content active" id="posts">
-
-        <h3>Mes publications</h3>
-
-        <?php if (empty($posts)): ?>
-            <p class="empty">Vous n'avez encore rien publié.</p>
-        <?php else: ?>
-            <?php foreach ($posts as $p): ?>
-                <div class="post-card">
-                    <!-- Affichage du contenu (pas de titre dans ta BDD) -->
-                    <p><?= htmlspecialchars($p['contenu'] ?? '') ?></p>
-
-                    <!-- Image si elle existe -->
-                    <?php $pImg = post_image_url($p['image_url'] ?? null); ?>
-                    <?php if ($pImg): ?>
-                        <img src="<?= htmlspecialchars($pImg) ?>" class="post-img" alt="Image du post">
-                    <?php endif; ?>
-
-                    <!-- Statistiques du post -->
-                    <div class="post-stats">
-                        <span>❤️ <?= $p['like_count'] ?? 0 ?> likes</span>
-                        <span>💬 <?= $p['comment_count'] ?? 0 ?> commentaires</span>
-                        <span class="date">📅 <?= date('d/m/Y à H:i', strtotime($p['date_publication'])) ?></span>
-                    </div>
-
-                    <!-- Actions -->
-                    <div class="post-actions">
-                        <a href="index.php?page=post&action=show&id=<?= $p['id_tweet'] ?>" class="btn small">Voir</a>
-                        <a href="index.php?page=post&action=delete&id=<?= $p['id_tweet'] ?>" 
-                           class="btn small danger" 
-                           onclick="return confirm('Supprimer ce post ?')">Supprimer</a>
-                    </div>
+            <h2><?= e($user['username']) ?></h2>
+            <p class="profile-bio"><?= nl2br(e($user['bio'] ?: "Aucune bio pour l'instant.")) ?></p>
+            <span class="profile-date">Membre depuis : <?= format_date($user['created_at'], 'd/m/Y') ?></span>
+            <?php if (!$isOwner): ?>
+                <div class="profile-actions">
+                    <?= $isFollowing
+                        ? post_button('page=friend&action=unfollow&id=' . (int) $user['id_user'], 'Ne plus suivre', 'btn secondary')
+                        : post_button('page=friend&action=follow&id=' . (int) $user['id_user'], 'Suivre', 'btn primary') ?>
+                    <a href="?page=messages&to=<?= (int) $user['id_user'] ?>" class="btn secondary">Écrire</a>
                 </div>
-            <?php endforeach; ?>
-        <?php endif; ?>
-
+            <?php endif; ?>
+        </div>
     </div>
 
-    <!-- ------------------------ -->
-    <!--     TAB : SETTINGS       -->
-    <!-- ------------------------ -->
-    <div class="tab-content" id="settings">
-
-        <h3>Paramètres du profil</h3>
-
-        <!-- Messages de feedback -->
-        <?php if (isset($_SESSION['success'])): ?>
-            <p class="success"><?= htmlspecialchars($_SESSION['success']) ?></p>
-            <?php unset($_SESSION['success']); ?>
+    <div class="profile-tabs">
+        <button class="tab-btn active" data-tab="posts">Publications (<?= count($posts) ?>)</button>
+        <button class="tab-btn" data-tab="friends">Amis</button>
+        <?php if ($isOwner): ?>
+            <button class="tab-btn" data-tab="settings">Paramètres</button>
         <?php endif; ?>
-
-        <?php if (isset($_SESSION['error'])): ?>
-            <p class="error"><?= htmlspecialchars($_SESSION['error']) ?></p>
-            <?php unset($_SESSION['error']); ?>
-        <?php endif; ?>
-
-        <!-- Modifier pseudo -->
-        <div class="setting-block">
-            <h4>Modifier mon pseudo</h4>
-            <form action="index.php?page=profile&action=updatePseudo" method="post">
-                <?= csrf_field() ?>
-                <input type="text" name="username" placeholder="Nouveau pseudo" value="<?= htmlspecialchars($user['username']) ?>" required>
-                <button class="btn primary">Mettre à jour</button>
-            </form>
-        </div>
-
-        <!-- Modifier bio -->
-        <div class="setting-block">
-            <h4>Modifier ma bio</h4>
-            <form action="index.php?page=profile&action=updateBio" method="post">
-                <?= csrf_field() ?>
-                <textarea name="bio" placeholder="Nouvelle bio..." maxlength="255"><?= htmlspecialchars($user['bio'] ?? '') ?></textarea>
-                <button class="btn primary">Enregistrer</button>
-            </form>
-        </div>
-
-        <!-- Modifier photo -->
-        <div class="setting-block">
-            <h4>Photo de profil</h4>
-            <form action="index.php?page=profile&action=updateAvatar" method="post" enctype="multipart/form-data">
-                <?= csrf_field() ?>
-                <input type="file" name="avatar" accept="image/*" required>
-                <button class="btn primary">Changer la photo</button>
-            </form>
-        </div>
-
     </div>
 
-    <!-- ------------------------ -->
-    <!--       TAB : AMIS         -->
-    <!-- ------------------------ -->
+    <div class="tab-content active" id="posts">
+        <h3><?= $isOwner ? 'Mes publications' : 'Ses publications' ?></h3>
+
+        <?php if (!$posts): ?>
+            <p class="empty">Aucune publication pour l'instant.</p>
+        <?php endif; ?>
+        <?php foreach ($posts as $post): ?>
+            <div class="post-card">
+                <p><?= nl2br(e($post['contenu'])) ?></p>
+
+                <?php if ($image = upload_url($post['image_url'])): ?>
+                    <img src="<?= e($image) ?>" class="post-img" alt="Image du post">
+                <?php endif; ?>
+
+                <div class="post-stats">
+                    <span>❤️ <?= (int) $post['like_count'] ?> J'aime</span>
+                    <span>💬 <?= (int) $post['comment_count'] ?> commentaires</span>
+                    <span class="date">📅 <?= format_date($post['date_publication']) ?></span>
+                </div>
+
+                <div class="post-actions">
+                    <a href="index.php?page=post&action=show&id=<?= (int) $post['id_tweet'] ?>" class="btn small">Voir</a>
+                    <?php if ($isOwner): ?>
+                        <?= post_button('page=post&action=delete&id=' . (int) $post['id_tweet'], 'Supprimer', 'btn small danger', 'Supprimer ce post ?') ?>
+                    <?php endif; ?>
+                </div>
+            </div>
+        <?php endforeach; ?>
+    </div>
+
     <div class="tab-content" id="friends">
-        <h3>Mes amis</h3>
-
-        <h4>Amis mutuels</h4>
-        <?php if (empty($mutual)): ?>
-            <p class="empty">Aucun ami mutuel.</p>
-        <?php else: ?>
+        <?php foreach ($circles as $title => $members): ?>
+            <h4><?= e($title) ?> (<?= count($members) ?>)</h4>
+            <?php if (!$members): ?>
+                <p class="empty">Personne pour l'instant.</p>
+            <?php endif; ?>
             <div class="friends-list">
-                <?php foreach ($mutual as $m): ?>
-                    <div class="friend-card">
-                        <img src="public/assets/uploads/pp/<?= $m['photo'] ?? 'default.png' ?>" class="friend-avatar">
-                        <div>
-                            <p class="friend-name"><?= htmlspecialchars($m['username']) ?></p>
-                            <p class="friend-email"><?= htmlspecialchars($m['email']) ?></p>
-                        </div>
-                    </div>
+                <?php foreach ($members as $member): ?>
+                    <a class="friend-card" href="?page=profile&action=show&id=<?= (int) $member['id_user'] ?>">
+                        <img src="<?= e(avatar_url($member['photo'])) ?>" class="friend-avatar" alt="">
+                        <span class="friend-name"><?= e($member['username']) ?></span>
+                    </a>
                 <?php endforeach; ?>
             </div>
-        <?php endif; ?>
-
-        <h4>Je les suis</h4>
-        <?php if (empty($following)): ?>
-            <p class="empty">Vous ne suivez encore personne.</p>
-        <?php else: ?>
-            <div class="friends-list">
-                <?php foreach ($following as $f): ?>
-                    <div class="friend-card">
-                        <img src="public/assets/uploads/pp/<?= $f['photo'] ?? 'default.png' ?>" class="friend-avatar">
-                        <div>
-                            <p class="friend-name"><?= htmlspecialchars($f['username']) ?></p>
-                            <p class="friend-email"><?= htmlspecialchars($f['email']) ?></p>
-                        </div>
-                    </div>
-                <?php endforeach; ?>
-            </div>
-        <?php endif; ?>
-
-        <h4>Ils me suivent</h4>
-        <?php if (empty($followers)): ?>
-            <p class="empty">Personne ne vous suit encore.</p>
-        <?php else: ?>
-            <div class="friends-list">
-                <?php foreach ($followers as $f): ?>
-                    <div class="friend-card">
-                        <img src="public/assets/uploads/pp/<?= $f['photo'] ?? 'default.png' ?>" class="friend-avatar">
-                        <div>
-                            <p class="friend-name"><?= htmlspecialchars($f['username']) ?></p>
-                            <p class="friend-email"><?= htmlspecialchars($f['email']) ?></p>
-                        </div>
-                    </div>
-                <?php endforeach; ?>
-            </div>
-        <?php endif; ?>
+        <?php endforeach; ?>
     </div>
+
+    <?php if ($isOwner): ?>
+        <div class="tab-content" id="settings">
+            <h3>Paramètres du profil</h3>
+
+            <div class="setting-block">
+                <h4>Modifier mon pseudo</h4>
+                <form action="index.php?page=profile&action=updatePseudo" method="post">
+                    <?= csrf_field() ?>
+                    <input type="text" name="username" aria-label="Pseudo" value="<?= e($user['username']) ?>" minlength="3" maxlength="50" required>
+                    <button class="btn primary">Mettre à jour</button>
+                </form>
+            </div>
+
+            <div class="setting-block">
+                <h4>Modifier ma bio</h4>
+                <form action="index.php?page=profile&action=updateBio" method="post">
+                    <?= csrf_field() ?>
+                    <textarea name="bio" aria-label="Bio" maxlength="255"><?= e($user['bio']) ?></textarea>
+                    <button class="btn primary">Enregistrer</button>
+                </form>
+            </div>
+
+            <div class="setting-block">
+                <h4>Photo de profil</h4>
+                <form action="index.php?page=profile&action=updateAvatar" method="post" enctype="multipart/form-data">
+                    <?= csrf_field() ?>
+                    <input type="file" name="avatar" aria-label="Photo" accept="image/jpeg,image/png,image/webp,image/gif" required>
+                    <button class="btn primary">Changer la photo</button>
+                </form>
+            </div>
+
+            <div class="setting-block">
+                <h4>Supprimer mon compte</h4>
+                <form action="index.php?page=profile&action=delete-account" method="post"
+                      onsubmit="return confirm('Supprimer définitivement le compte, ses posts et ses messages ?')">
+                    <?= csrf_field() ?>
+                    <input type="password" name="password" placeholder="Mot de passe" aria-label="Mot de passe" autocomplete="current-password" required>
+                    <button class="btn danger">Supprimer</button>
+                </form>
+            </div>
+        </div>
+    <?php endif; ?>
 
 </div>
 

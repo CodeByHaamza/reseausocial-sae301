@@ -6,15 +6,11 @@
     <aside class="conversation-list">
         <h3>Discussions</h3>
 
-        <?php foreach ($conversationList as $conv):
-            $uid = (int) $conv['other_user'];
-            $u = $userModel->findById($uid);
-            if (!$u) continue;
-        ?>
-            <a href="?page=messages&to=<?= $uid ?>"
-               class="conversation-item <?= ($target == $uid) ? 'active' : '' ?>">
-                <img src="<?= htmlspecialchars(avatar_url($u['photo'] ?? null)) ?>" class="avatar-small" alt="">
-                <span><?= htmlspecialchars($u['username']) ?></span>
+        <?php foreach ($conversations as $contact): ?>
+            <a href="?page=messages&to=<?= (int) $contact['id_user'] ?>"
+               class="conversation-item <?= $contact['id_user'] === ($targetUser['id_user'] ?? null) ? 'active' : '' ?>">
+                <img src="<?= e(avatar_url($contact['photo'])) ?>" class="avatar-small" alt="">
+                <span><?= e($contact['username']) ?></span>
             </a>
         <?php endforeach; ?>
     </aside>
@@ -25,15 +21,15 @@
 
         <?php if ($targetUser): ?>
             <div class="chat-header">
-                <img src="<?= htmlspecialchars(avatar_url($targetUser['photo'] ?? null)) ?>" class="avatar-small" alt="">
-                <span><?= htmlspecialchars($targetUser['username']) ?></span>
+                <img src="<?= e(avatar_url($targetUser['photo'] ?? null)) ?>" class="avatar-small" alt="">
+                <span><?= e($targetUser['username']) ?></span>
             </div>
 
             <div class="chat-messages" id="chatMessages"></div>
 
             <form id="sendForm" class="chat-input">
-                <input type="hidden" id="toUser" value="<?= (int) $target ?>">
-                <input type="text" id="messageInput" placeholder="Écrire un message..." autocomplete="off">
+                <input type="hidden" id="toUser" value="<?= (int) $targetUser['id_user'] ?>">
+                <input type="text" id="messageInput" placeholder="Écrire un message…" aria-label="Message" maxlength="1000" autocomplete="off">
                 <button type="submit">Envoyer</button>
             </form>
 
@@ -45,7 +41,6 @@
 
 </div>
 
-<script>window.currentUserId = <?= (int) $currentUser ?>;</script>
 <script src="public/assets/js/messages.js"></script>
 
 <?php require __DIR__.'/include/footer.php'; ?>

@@ -77,8 +77,8 @@ Application servie sur **http://localhost:8082** *(healthcheck `/health.php`)*.
 ```bash
 mysql -u root -p -e "CREATE DATABASE reseausocial CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 mysql -u root -p reseausocial < sql/init.sql
-php tests/smoke.php
 php -S localhost:8082
+python3 tests/test_http.py http://localhost:8082   # 15 tests, dans un autre terminal
 ```
 
 ### Comptes de démonstration prêts à l'emploi

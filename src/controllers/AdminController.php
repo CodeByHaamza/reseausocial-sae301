@@ -1,70 +1,45 @@
 <?php
-require_once __DIR__ . '/../models/Admin.php';
+
+declare(strict_types=1);
+
 require_once __DIR__ . '/../models/Post.php';
 require_once __DIR__ . '/../models/User.php';
 
-class AdminController
+class AdminController extends Controller
 {
-    private Admin $adminModel;
-    private Post $postModel;
-    private User $userModel;
+    private int $adminId;
+    private Post $posts;
 
     public function __construct()
     {
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
+        $this->adminId = (int) ($_SESSION['admin']['id_admin'] ?? 0);
+        if ($this->adminId === 0) {
+            $this->redirect('page=login');
         }
-        $this->adminModel = new Admin();
-        $this->postModel  = new Post();
-        $this->userModel  = new User();
-    }
-
-    private function requireAdmin(): void
-    {
-        if (empty($_SESSION['admin']['id_admin'])) {
-            header('Location: index.php?page=login');
-            exit;
-        }
+        $this->posts = new Post();
     }
 
     public function dashboard(): void
     {
-        $this->requireAdmin();
-        $posts        = $this->postModel->getAllPosts(50, 0);
-        $blockedPosts = $this->postModel->getBlockedPosts();
-        $users        = $this->userModel->getAllUsers();
-        require __DIR__ . '/../views/admin.php';
+        $this->render('admin', [
+            'posts'        => $this->posts->getAllPosts(50),
+            'blockedPosts' => $this->posts->getBlockedPosts(),
+            'users'        => (new User())->getAllUsers(),
+        ]);
     }
 
-    public function blockPost($postId): void
+    public function blockPost(): void
     {
-        $this->requireAdmin();
-        if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_verify()) {
-            http_response_code(403);
-            die('Jeton CSRF invalide.');
-        }
-        $id = (int) $postId;
-        if ($id > 0 && !$this->postModel->isBlocked($id)) {
-            $reason = trim($_POST['reason'] ?? 'Contenu modéré par administration');
-            $this->postModel->blockPost($id, (int) $_SESSION['admin']['id_admin'], $reason);
-        }
-        header('Location: index.php?page=admin&action=dashboard');
-        exit;
+        $this->requirePost();
+        $post = $this->posts->findById($this->id()) ?: $this->notFound();
+        $this->posts->blockPost((int) $post['id_tweet'], $this->adminId, $this->text('reason') ?: 'Contenu modéré par administration');
+        $this->redirect('page=admin');
     }
 
-    public function unblockPost($postId): void
+    public function unblockPost(): void
     {
-        $this->requireAdmin();
-        $id = (int) $postId;
-        if ($id > 0) {
-            $this->adminModel->unblockPost($id);
-        }
-        header('Location: index.php?page=admin&action=dashboard');
-        exit;
-    }
-
-    public function listUsers(): void
-    {
-        $this->dashboard();
+        $this->requirePost();
+        $this->posts->unblockPost($this->id());
+        $this->redirect('page=admin');
     }
 }

@@ -1,10 +1,3 @@
-<?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-?>
-
-
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -12,9 +5,9 @@ if (session_status() === PHP_SESSION_NONE) {
     <title>SocialFlow - Réseau social</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <!-- CSS -->
+    <meta name="csrf-token" content="<?= csrf_token() ?>">
     <link rel="stylesheet" href="public/assets/css/style.css">
-<script src="public/assets/js/main.js"></script>
+    <script src="public/assets/js/main.js" defer></script>
 </head>
 <body>
 
@@ -22,29 +15,28 @@ if (session_status() === PHP_SESSION_NONE) {
     <div class="container">
         <h1 class="logo">Social<span>Flow</span></h1>
 
-         <div class="search-box">
-            <input type="text" id="searchUser" placeholder="Rechercher un utilisateur...">
-            <div id="searchResults" class="search-results"></div>
-        </div>
+        <?php $isAdmin = !empty($_SESSION['admin']['id_admin']); ?>
+        <?php if (current_user_id() !== null): ?>
+            <div class="search-box">
+                <input type="search" id="searchUser" placeholder="Rechercher un membre…" aria-label="Rechercher un membre" autocomplete="off">
+                <div id="searchResults" class="search-results"></div>
+            </div>
+        <?php endif; ?>
 
         <nav class="main-nav">
             <a href="?page=home">Accueil</a>
 
-            <?php if (!isset($_SESSION['user']['id_user'])): ?>
-                <!-- 🔓 Utilisateur NON connecté -->
+            <?php if (current_user_id() !== null): ?>
+                <a href="?page=messages">Messages</a>
+                <a href="?page=profile">Mon profil (<?= e($_SESSION['user']['username']) ?>)</a>
+            <?php elseif ($isAdmin): ?>
+                <a href="?page=admin">Admin</a>
+            <?php else: ?>
                 <a href="?page=login">Connexion</a>
                 <a href="?page=register">Inscription</a>
-
-            <?php else: ?>
-                <!-- 🔐 Utilisateur connecté -->
-                <a href="?page=messages">Messages</a>
-                <a href="?page=profile">Mon profil (<?= htmlspecialchars($_SESSION['user']['username']) ?>)</a>
-                <a href="?page=logout" class="btn secondary">Déconnexion</a>
             <?php endif; ?>
-
-            <?php if (!empty($_SESSION['admin']['id_admin'])): ?>
-                <a href="?page=admin&action=dashboard">Admin</a>
-                <a href="?page=logout" class="btn secondary">Déconnexion</a>
+            <?php if (current_user_id() !== null || $isAdmin): ?>
+                <?= post_button('page=logout', 'Déconnexion', 'btn secondary') ?>
             <?php endif; ?>
         </nav>
     </div>

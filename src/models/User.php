@@ -1,236 +1,123 @@
 <?php
-require_once __DIR__ . '/../config/database.php';
 
-class User
+declare(strict_types=1);
+
+require_once __DIR__ . '/Model.php';
+
+class User extends Model
 {
-    private PDO $db;
+    private const NAME_MIN = 3;
+    private const NAME_MAX = 50;
 
-    public function __construct()
+    public function findById(int $id): ?array
     {
-        $this->db = Database::getConnection();
+        return $this->row('SELECT * FROM users WHERE id_user = ?', [$id]);
     }
 
-    /** 🔍 Trouver par email */
-    public function findByEmail(string $email)
+    public function findByEmail(string $email): ?array
     {
-        $stmt = $this->db->prepare("SELECT * FROM users WHERE email = ?");
-        $stmt->execute([$email]);
-        return $stmt->fetch();
+        return $this->row('SELECT * FROM users WHERE email = ?', [$email]);
     }
 
-    /** 🔍 Trouver par username */
-    public function findByUsername(string $username)
+    /** Pourquoi ce pseudo est refusé, ou null s'il convient. */
+    public function usernameError(string $username, ?int $ownId = null): ?string
     {
-        $stmt = $this->db->prepare("SELECT * FROM users WHERE username = ?");
-        $stmt->execute([$username]);
-        return $stmt->fetch();
+        $length = mb_strlen($username);
+        if ($length < self::NAME_MIN || $length > self::NAME_MAX) {
+            return 'Le pseudo doit faire de ' . self::NAME_MIN . ' à ' . self::NAME_MAX . ' caractères.';
+        }
+        $taken = $this->row('SELECT 1 FROM users WHERE username = ? AND id_user <> ?', [$username, $ownId ?? 0]);
+        return $taken ? 'Ce pseudo est déjà pris.' : null;
     }
 
-    /** 🔍 Trouver par ID */
-    public function findById(int $id)
-    {
-        $stmt = $this->db->prepare("SELECT * FROM users WHERE id_user = ?");
-        $stmt->execute([$id]);
-        return $stmt->fetch();
-    }
-
-    /** ➕ Créer un utilisateur */
-    public function createUser(string $email, string $username, string $password): bool
-    {
-        $hash = password_hash($password, PASSWORD_DEFAULT);
-        $stmt = $this->db->prepare("
-            INSERT INTO users (email, username, password, created_at)
-            VALUES (?, ?, ?, NOW())
-        ");
-        return $stmt->execute([$email, $username, $hash]);
-    }
-
-    /** 🔐 Vérification login (bcrypt + migration transparente SHA-256) */
-    public function verifyLogin(string $email, string $password)
+    public function verifyLogin(string $email, string $password): ?array
     {
         $user = $this->findByEmail($email);
-        if (!$user) return false;
-
-        $stored = (string) $user['password'];
-        if (str_starts_with($stored, '$2y$') || str_starts_with($stored, '$2a$') || str_starts_with($stored, '$argon2')) {
-            return password_verify($password, $stored) ? $user : false;
-        }
-
-        if (hash_equals($stored, hash('sha256', $password))) {
-            $newHash = password_hash($password, PASSWORD_DEFAULT);
-            $this->db->prepare("UPDATE users SET password = ? WHERE id_user = ?")
-                ->execute([$newHash, $user['id_user']]);
-            return $user;
-        }
-
-        return false;
+        return $user && $this->checkPassword($user, $password, 'users', 'id_user') ? $user : null;
     }
 
-    /** ✏️ Mettre à jour le username */
-    public function updateUsername(int $id, string $username)
+    public function createUser(string $email, string $username, string $password): void
     {
-        $stmt = $this->db->prepare("UPDATE users SET username = ? WHERE id_user = ?");
-        return $stmt->execute([$username, $id]);
+        $this->run('INSERT INTO users (email, username, password) VALUES (?, ?, ?)', [$email, $username, password_hash($password, PASSWORD_DEFAULT)]);
     }
 
-    /** ✏️ Mettre à jour la bio */
-    public function updateBio(int $id, string $bio)
+    public function updateUsername(int $id, string $username): void
     {
-        $stmt = $this->db->prepare("UPDATE users SET bio = ? WHERE id_user = ?");
-        return $stmt->execute([$bio, $id]);
+        $this->run('UPDATE users SET username = ? WHERE id_user = ?', [$username, $id]);
     }
 
-    /** ✏️ Mettre à jour la photo */
-    public function updatePhoto(int $id, string $filename)
+    public function updateBio(int $id, string $bio): void
     {
-        $stmt = $this->db->prepare("UPDATE users SET photo = ? WHERE id_user = ?");
-        return $stmt->execute([$filename, $id]);
+        $this->run('UPDATE users SET bio = ? WHERE id_user = ?', [$bio, $id]);
     }
 
-    /** 🗑️ Supprimer un utilisateur */
-    public function delete(int $id)
+    public function updatePhoto(int $id, string $filename): void
     {
-        $stmt = $this->db->prepare("DELETE FROM users WHERE id_user = ?");
-        return $stmt->execute([$id]);
+        $this->run('UPDATE users SET photo = ? WHERE id_user = ?', [$filename, $id]);
     }
 
-    /** 👥 USERS QUE JE SUIS (Following) */
-    public function getFollowing(int $id)
+    public function delete(int $id): void
     {
-        $sql = "
-            SELECT u.id_user, u.username, u.photo, u.email
+        $this->run('DELETE FROM users WHERE id_user = ?', [$id]);
+    }
+
+    /* ----------------------------------------------------- abonnements */
+
+    public function getFollowing(int $id): array
+    {
+        return $this->rows('
+            SELECT u.id_user, u.username, u.photo
+            FROM follows f JOIN users u ON u.id_user = f.followed_id
+            WHERE f.follower_id = ? ORDER BY u.username', [$id]);
+    }
+
+    public function getFollowers(int $id): array
+    {
+        return $this->rows('
+            SELECT u.id_user, u.username, u.photo
+            FROM follows f JOIN users u ON u.id_user = f.follower_id
+            WHERE f.followed_id = ? ORDER BY u.username', [$id]);
+    }
+
+    /** Ceux qu'il suit et qui le suivent aussi. */
+    public function getMutualFriends(int $id): array
+    {
+        return $this->rows('
+            SELECT u.id_user, u.username, u.photo
             FROM follows f
+            JOIN follows back ON back.follower_id = f.followed_id AND back.followed_id = f.follower_id
             JOIN users u ON u.id_user = f.followed_id
-            WHERE f.follower_id = ?
-            ORDER BY u.username ASC
-        ";
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute([$id]);
-        return $stmt->fetchAll();
+            WHERE f.follower_id = ? ORDER BY u.username', [$id]);
     }
 
-    /** 👥 USERS QUI ME SUIVENT (Followers) */
-    public function getFollowers(int $id)
-    {
-        $sql = "
-            SELECT u.id_user, u.username, u.photo, u.email
-            FROM follows f
-            JOIN users u ON u.id_user = f.follower_id
-            WHERE f.followed_id = ?
-            ORDER BY u.username ASC
-        ";
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute([$id]);
-        return $stmt->fetchAll();
-    }
-
-    /** 👥 AMIS MUTUELS (FOLLOW ↔ FOLLOW) */
-    public function getMutualFriends(int $id)
-    {
-        $sql = "
-            SELECT u.id_user, u.username, u.photo, u.email
-            FROM follows f1
-            JOIN follows f2 ON f1.followed_id = f2.follower_id
-            JOIN users u ON u.id_user = f1.followed_id
-            WHERE f1.follower_id = ?
-              AND f2.followed_id = ?
-            ORDER BY u.username ASC
-        ";
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute([$id, $id]);
-        return $stmt->fetchAll();
-    }
-
-    /** ✅ VÉRIFIER SI JE SUIS UN UTILISATEUR */
     public function isFollowing(int $followerId, int $followedId): bool
     {
-        $stmt = $this->db->prepare("
-            SELECT COUNT(*) as count 
-            FROM follows 
-            WHERE follower_id = ? AND followed_id = ?
-        ");
-        $stmt->execute([$followerId, $followedId]);
-        $result = $stmt->fetch(PDO::FETCH_ASSOC);
-        return $result['count'] > 0;
+        return $this->row('SELECT 1 FROM follows WHERE follower_id = ? AND followed_id = ?', [$followerId, $followedId]) !== null;
     }
 
-    /** ➕ SUIVRE UN UTILISATEUR */
-    public function follow(int $followerId, int $followedId): bool
+    public function follow(int $followerId, int $followedId): void
     {
-        try {
-            $stmt = $this->db->prepare("
-                INSERT INTO follows (follower_id, followed_id, date_follow)
-                VALUES (?, ?, NOW())
-            ");
-            return $stmt->execute([$followerId, $followedId]);
-        } catch (PDOException $e) {
-            // Déjà suivi (violation de contrainte unique)
-            return false;
-        }
+        $this->run('INSERT IGNORE INTO follows (follower_id, followed_id, date_follow) VALUES (?, ?, NOW())', [$followerId, $followedId]);
     }
 
-    /** ➖ NE PLUS SUIVRE UN UTILISATEUR */
-    public function unfollow(int $followerId, int $followedId): bool
+    public function unfollow(int $followerId, int $followedId): void
     {
-        $stmt = $this->db->prepare("
-            DELETE FROM follows 
-            WHERE follower_id = ? AND followed_id = ?
-        ");
-        return $stmt->execute([$followerId, $followedId]);
+        $this->run('DELETE FROM follows WHERE follower_id = ? AND followed_id = ?', [$followerId, $followedId]);
     }
 
-    /** 🔍 RECHERCHER DES UTILISATEURS */
-    public function searchUsers(string $query, int $currentUserId): array
+    /* ------------------------------------------------------- recherche */
+
+    /** Par pseudo seulement : chercher par email le révélerait. */
+    public function searchUsers(string $query, int $exceptId): array
     {
-        $sql = "
-            SELECT id_user, username, photo, email
-            FROM users
-            WHERE (username LIKE ? OR email LIKE ?)
-              AND id_user <> ?
-            ORDER BY username
-            LIMIT 10
-        ";
-        $stmt = $this->db->prepare($sql);
-        $like = '%' . $query . '%';
-        $stmt->execute([$like, $like, $currentUserId]);
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return $this->rows('
+            SELECT id_user, username, photo FROM users
+            WHERE username LIKE ? AND id_user <> ?
+            ORDER BY username LIMIT 10', ['%' . addcslashes($query, '%_\\') . '%', $exceptId]);
     }
 
-    /** 📊 COMPTER LES FOLLOWERS */
-    public function countFollowers(int $userId): int
-    {
-        $stmt = $this->db->prepare("
-            SELECT COUNT(*) as count 
-            FROM follows 
-            WHERE followed_id = ?
-        ");
-        $stmt->execute([$userId]);
-        $result = $stmt->fetch(PDO::FETCH_ASSOC);
-        return $result['count'] ?? 0;
-    }
-
-    /** 📊 COMPTER LES FOLLOWING */
-    public function countFollowing(int $userId): int
-    {
-        $stmt = $this->db->prepare("
-            SELECT COUNT(*) as count 
-            FROM follows 
-            WHERE follower_id = ?
-        ");
-        $stmt->execute([$userId]);
-        $result = $stmt->fetch(PDO::FETCH_ASSOC);
-        return $result['count'] ?? 0;
-    }
-
-    /** 👤 LISTE DE TOUS LES UTILISATEURS (Admin) */
     public function getAllUsers(): array
     {
-        $stmt = $this->db->prepare("
-            SELECT id_user, username, email, photo, bio, created_at
-            FROM users
-            ORDER BY created_at DESC
-        ");
-        $stmt->execute();
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return $this->rows('SELECT id_user, username, email FROM users ORDER BY created_at DESC');
     }
 }

@@ -1,6 +1,6 @@
 <?php require __DIR__ . '/include/header.php'; ?>
 
-<?php if (!isset($_SESSION['user_id'])): ?>
+<?php if (current_user_id() === null): ?>
 
 <!-- =========================
      PAGE VISITEUR (NON CONNECTÉ)
@@ -62,14 +62,7 @@
 <section class="create-post-section">
     <h2>Quoi de neuf aujourd’hui ?</h2>
 
-    <?php if (isset($_SESSION['success'])): ?>
-        <p class="success"><?= htmlspecialchars($_SESSION['success']) ?></p>
-        <?php unset($_SESSION['success']); ?>
-    <?php endif; ?>
-    <?php if (isset($_SESSION['error'])): ?>
-        <p class="error"><?= htmlspecialchars($_SESSION['error']) ?></p>
-        <?php unset($_SESSION['error']); ?>
-    <?php endif; ?>
+    <?php require __DIR__ . '/include/flash.php'; ?>
 
     <form action="?page=post&action=create" method="POST" enctype="multipart/form-data">
         <?= csrf_field() ?>
@@ -89,21 +82,21 @@
     <?php if (!empty($recentPosts)): ?>
         <div class="carousel-container">
             <?php foreach ($recentPosts as $post): ?>
-                <?php $postImg = post_image_url($post['image_url'] ?? null); ?>
+                <?php $postImg = upload_url($post['image_url'] ?? null); ?>
                 <div class="carousel-item">
                     <div class="post-card">
 
                         <div class="post-header">
-                            <img src="<?= htmlspecialchars(avatar_url($post['photo'] ?? null)) ?>" class="avatar" alt="">
+                            <img src="<?= e(avatar_url($post['photo'] ?? null)) ?>" class="avatar" alt="">
                             <a href="?page=profile&action=show&id=<?= (int) $post['id_user'] ?>" class="username">
-                                <?= htmlspecialchars($post['username']) ?>
+                                <?= e($post['username']) ?>
                             </a>
                         </div>
 
-                        <p class="post-content"><?= htmlspecialchars($post['contenu']) ?></p>
+                        <p class="post-content"><?= e($post['contenu']) ?></p>
 
                         <?php if ($postImg): ?>
-                            <img class="post-image" src="<?= htmlspecialchars($postImg) ?>" alt="">
+                            <img class="post-image" src="<?= e($postImg) ?>" alt="">
                         <?php endif; ?>
 
                         <div class="post-meta">

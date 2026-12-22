@@ -4,9 +4,9 @@
 
 Le projet suit une architecture **Modèle-Vue-Contrôleur (MVC)** sans framework externe en PHP 8.3 :
 
-- **Front Controller (`index.php` + `routes.php`)** : point d'entrée unique routant les paramètres `?page=` et `?action=` vers le contrôleur approprié.
-- **Modèles (`src/models/`)** : encapsulation des requêtes préparées PDO (`User`, `Post`, `Comment`, `Like`, `Message`, `FriendRequest`, `Admin`).
-- **Contrôleurs (`src/controllers/`)** : gestion de session unifiée, validation des entrées, upload d'images sécurisé et délégation aux vues.
+- **Front Controller (`index.php` + `routes.php`)** : point d'entrée unique `routes.php` est une table (URL, méthode HTTP, contrôleur) ; toute action qui modifie des données exige `POST` et un jeton CSRF.
+- **Modèles (`src/models/`)** : requêtes préparées PDO (`User`, `Post`, `Message`, `Admin`) au-dessus d'une base commune, `Model`.
+- **Contrôleurs (`src/controllers/`)** : classe commune `Controller` (session, droits, erreurs HTTP), validation des entrées, upload d'images sécurisé et délégation aux vues.
 - **Vues (`src/views/`)** : templates PHP avec échappement systématique `htmlspecialchars()` contre les failles XSS.
 
 ## Base de données & Sécurité

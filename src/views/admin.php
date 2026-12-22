@@ -8,13 +8,10 @@
         <?php foreach ($posts as $post): ?>
             <div class="post-card" style="display:flex; justify-content:space-between; align-items:center; gap:1rem;">
                 <div>
-                    <strong>@<?= htmlspecialchars($post['username']) ?></strong>
-                    <p><?= htmlspecialchars($post['contenu']) ?></p>
+                    <strong>@<?= e($post['username']) ?></strong>
+                    <p><?= e($post['contenu']) ?></p>
                 </div>
-                <form method="post" action="index.php?page=admin&action=block-post&id=<?= (int) $post['id_tweet'] ?>">
-                    <?= csrf_field() ?>
-                    <button type="submit" class="btn secondary">Bloquer</button>
-                </form>
+                <?= post_button('page=admin&action=block-post&id=' . (int) $post['id_tweet'], 'Bloquer', 'btn secondary') ?>
             </div>
         <?php endforeach; ?>
     </div>
@@ -27,11 +24,11 @@
             <?php foreach ($blockedPosts as $bp): ?>
                 <div class="post-card" style="display:flex; justify-content:space-between; align-items:center; gap:1rem;">
                     <div>
-                        <strong>@<?= htmlspecialchars($bp['author_username']) ?></strong>
-                        <p><?= htmlspecialchars($bp['contenu']) ?></p>
-                        <small>Motif : <?= htmlspecialchars($bp['reason'] ?? 'Modéré') ?></small>
+                        <strong>@<?= e($bp['username']) ?></strong>
+                        <p><?= e($bp['contenu']) ?></p>
+                        <small>Motif : <?= e($bp['reason']) ?></small>
                     </div>
-                    <a href="index.php?page=admin&action=unblock-post&id=<?= (int) $bp['id_tweet'] ?>" class="btn primary">Débloquer</a>
+                    <?= post_button('page=admin&action=unblock-post&id=' . (int) $bp['id_tweet'], 'Débloquer', 'btn primary') ?>
                 </div>
             <?php endforeach; ?>
         </div>
@@ -40,7 +37,7 @@
     <h3>Utilisateurs inscrits (<?= count($users) ?>)</h3>
     <ul>
         <?php foreach ($users as $u): ?>
-            <li><strong>@<?= htmlspecialchars($u['username']) ?></strong> — <?= htmlspecialchars($u['email']) ?></li>
+            <li><strong>@<?= e($u['username']) ?></strong> — <?= e($u['email']) ?></li>
         <?php endforeach; ?>
     </ul>
 </section>
